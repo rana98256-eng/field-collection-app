@@ -1,0 +1,1 @@
+Copy your 3 Excel files into this folder, then double-click make_offline.bat

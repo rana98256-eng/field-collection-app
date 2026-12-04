@@ -1,0 +1,6 @@
+{
+  "appId": "bd.fieldcollection.app",
+  "appName": "Field Collection",
+  "webDir": "www",
+  "server": { "androidScheme": "https" }
+}

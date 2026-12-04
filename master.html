@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>মাস্টার সিস্টেম — প্যাক বানানো</title>
+<style>
+:root{--g:#0e4f3f;--bg:#eaf0ed;--ln:#d5ded9;--mu:#5d6e66;--ink:#14231d}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 'Nirmala UI','Noto Sans Bengali',system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--g);color:#fff;padding:14px 20px;font-size:18px;font-weight:700}
+header small{display:block;font-weight:400;font-size:13px;opacity:.85}
+main{max-width:1000px;margin:auto;padding:16px}
+.card{background:#fff;border:1px solid var(--ln);border-radius:14px;padding:16px;margin-bottom:14px}
+h2{margin:0 0 10px;font-size:16px}
+input{width:100%;padding:9px 11px;border:1px solid var(--ln);border-radius:9px;font:inherit}
+button,.btn{padding:9px 14px;border:0;border-radius:9px;background:var(--g);color:#fff;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block}
+.s{background:#fff;color:var(--g);border:1px solid var(--g)}
+.x{background:none;color:#b3261e}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+small{color:var(--mu);display:block}
+.col{border:1px solid var(--ln);border-radius:12px;padding:12px;margin-bottom:12px}
+.sl{max-height:210px;overflow:auto;border:1px solid var(--ln);border-radius:9px;margin-top:8px}
+.sl label{display:flex;gap:8px;padding:5px 10px;border-bottom:1px solid #eef2f0;align-items:center;cursor:pointer}
+.sl label.t{background:#fff3cf}
+.sl input{width:auto}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#msg{min-height:22px;font-weight:600}.ok{color:#0a7a3d}.er{color:#b3261e}
+.pk{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px dashed var(--ln);flex-wrap:wrap}
+</style>
+</head>
+<body>
+<header>মাস্টার সিস্টেম — আদায়কারীর প্যাক বানানো<small>এক্সেল তথ্য দিন, আদায়কারী যোগ করুন, সমিতি বেছে দিন, প্যাক বানান</small></header>
+<main>
+  <div id="msg"></div>
+
+  <div class="card">
+    <h2>ধাপ ১ — এক্সেল তথ্য</h2>
+    <div id="st" style="margin-bottom:10px"></div>
+    <div class="row">
+      <label class="btn">এক্সেল ফাইল দিন (৩টি একসাথে)<input type="file" id="file" accept=".xlsx,.csv" multiple hidden></label>
+      <button class="s" onclick="scan()">excel ফোল্ডার থেকে পড়ুন</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>ধাপ ২ — অফিসের তথ্য (সব প্যাকে বসবে)</h2>
+    <div class="g">
+      <label><small>প্রতিষ্ঠানের নাম</small><input id="o_bank" oninput="S.office.bank=this.value"></label>
+      <label><small>শাখা</small><input id="o_br" oninput="S.office.br=this.value"></label>
+      <label><small>জেলা</small><input id="o_dist" oninput="S.office.dist=this.value"></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>ধাপ ৩ — আদায়কারী ও তাঁদের সমিতি</h2>
+    <div id="cols"></div>
+    <div class="row"><button class="s" onclick="addC()">+ নতুন আদায়কারী যোগ করুন</button><small id="un"></small></div>
+  </div>
+
+  <div class="card">
+    <h2>ধাপ ৪ — প্যাক বানান</h2>
+    <div class="row">
+      <button onclick="build('all')">সব আদায়কারীর প্যাক বানান</button>
+      <button class="s" onclick="build('master')">সব সদস্যের একটি ফাইল (মাস্টার)</button>
+      <button class="s" onclick="save()">শুধু সংরক্ষণ</button>
+      <button class="s" onclick="openF()">ফোল্ডার খুলুন</button>
+    </div>
+    <div id="res" style="margin-top:10px"></div>
+  </div>
+</main>
+
+<script>
+const $=s=>document.querySelector(s);
+let S={samitees:[],members:0,accounts:0,with_nid:0,collectors:[],office:{bank:'',br:'',dist:''}};
+const bn=n=>Number(n).toLocaleString('en-IN').replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d]);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function api(u,o){const r=await fetch(u,o),j=await r.json();if(!r.ok)throw new Error(j.error||'ত্রুটি');return j}
+function msg(t,k){const m=$('#msg');m.textContent=t;m.className=k||'ok'}
+async function load(){S=Object.assign(S,await api('/api/state'));draw()}
+function cnt(c){return S.samitees.filter(s=>c.sc.includes(s.sc)).reduce((a,s)=>a+s.n,0)}
+function draw(){
+  $('#st').innerHTML=S.members?`<b>${bn(S.members)}</b> জন সদস্য, <b>${bn(S.accounts)}</b> টি হিসাব, <b>${bn(S.samitees.length)}</b> টি সমিতি লোড আছে। NID/পিতা-মাতার তথ্য আছে <b>${bn(S.with_nid)}</b> জনের।`:'<span class="er">এখনও কোনো তথ্য নেই — নিচের বাটন দিয়ে এক্সেল ফাইল দিন।</span>';
+  $('#o_bank').value=S.office.bank;$('#o_br').value=S.office.br;$('#o_dist').value=S.office.dist;
+  $('#cols').innerHTML=S.collectors.length?S.collectors.map((c,i)=>`<div class="col">
+    <div class="g">
+      <label><small>আদায়কারীর নাম</small><input value="${esc(c.name)}" oninput="S.collectors[${i}].name=this.value"></label>
+      <label><small>পদবী</small><input value="${esc(c.des)}" oninput="S.collectors[${i}].des=this.value"></label>
+      <label><small>আইডি</small><input value="${esc(c.id)}" oninput="S.collectors[${i}].id=this.value"></label>
+    </div>
+    <small style="margin-top:10px">সমিতি বাছুন — বাছা হয়েছে <b id="n${i}">${bn(c.sc.length)}</b> টি, মোট <b id="m${i}">${bn(cnt(c))}</b> জন সদস্য</small>
+    <input placeholder="সমিতির কোড বা নাম দিয়ে খুঁজুন" oninput="flt(${i},this.value)" style="margin-top:6px">
+    <div class="sl" id="sl${i}">${S.samitees.map(s=>{const on=c.sc.includes(s.sc),ot=S.collectors.filter((x,j)=>j!==i&&x.sc.includes(s.sc)).map(x=>x.name||'?');
+      return `<label data-t="${esc((s.sc+' '+(s.o||'')+' '+s.sn).toLowerCase())}" class="${on?'t':''}"><input type="checkbox" ${on?'checked':''} onchange="tog(${i},'${s.sc}',this)"><b>${esc(s.sc)}</b><span>${esc(s.sn)}${s.o?' <small style="display:inline">(Old '+esc(s.o)+')</small>':''}</span><small style="display:inline;margin-left:auto">${bn(s.n)} জন${ot.length?' · আছে: '+esc(ot.join(', ')):''}</small></label>`}).join('')}</div>
+    <div class="row" style="margin-top:10px"><button onclick="build(${i})">এই আদায়কারীর প্যাক বানান</button><button class="x" onclick="delC(${i})">মুছুন</button></div>
+  </div>`).join(''):'<small>এখনও কোনো আদায়কারী নেই।</small>';
+  const used=new Set(S.collectors.flatMap(c=>c.sc));$('#un').textContent=S.samitees.length?`কাউকে দেওয়া হয়নি: ${bn(S.samitees.filter(s=>!used.has(s.sc)).length)} টি সমিতি`:'';
+}
+function addC(){S.collectors.push({name:'',des:'',id:'',sc:[]});draw();window.scrollTo(0,document.body.scrollHeight/2)}
+function delC(i){if(!confirm('এই আদায়কারী মুছবেন?'))return;S.collectors.splice(i,1);draw()}
+function tog(i,sc,el){const c=S.collectors[i];c.sc=el.checked?[...new Set([...c.sc,sc])]:c.sc.filter(x=>x!==sc);el.parentNode.className=el.checked?'t':'';$('#n'+i).textContent=bn(c.sc.length);$('#m'+i).textContent=bn(cnt(c))}
+function flt(i,q){q=q.trim().toLowerCase();document.querySelectorAll('#sl'+i+' label').forEach(l=>l.style.display=!q||l.dataset.t.includes(q)?'':'none')}
+const cfg=()=>({office:S.office,collectors:S.collectors});
+async function save(){try{await api('/api/save',{method:'POST',body:JSON.stringify(cfg())});msg('সংরক্ষণ হয়েছে')}catch(e){msg(e.message,'er')}}
+async function scan(){msg('excel ফোল্ডার পড়া হচ্ছে… কয়েক সেকেন্ড লাগতে পারে');try{S=Object.assign(S,await api('/api/scan',{method:'POST'}));draw();msg('তথ্য লোড হয়েছে')}catch(e){msg(e.message,'er')}}
+$('#file').onchange=async e=>{
+  const fs=[...e.target.files];e.target.value='';if(!fs.length)return;
+  msg('ফাইল পড়া হচ্ছে… বড় ফাইলে কয়েক সেকেন্ড লাগতে পারে');
+  for(let i=0;i<fs.length;i++){
+    try{S=Object.assign(S,await api('/api/upload?name='+encodeURIComponent(fs[i].name)+'&fresh='+(fs.length>1&&i===0?1:0),{method:'POST',body:await fs[i].arrayBuffer()}))}
+    catch(x){msg(fs[i].name+' — '+x.message,'er');await sleep(2000)}
+  }
+  draw();msg('তথ্য লোড হয়েছে — এবার আদায়কারী যোগ করুন');
+};
+async function build(which){
+  if(!S.members)return msg('আগে এক্সেল তথ্য দিন','er');
+  msg('প্যাক বানানো হচ্ছে…');
+  try{
+    const r=await api('/api/build',{method:'POST',body:JSON.stringify({which,cfg:cfg()})});
+    $('#res').innerHTML=r.packs.map(p=>p.error?`<div class="pk"><span><b>${esc(p.label)}</b> <span class="er">${esc(p.error)}</span></span></div>`:`<div class="pk"><span><b>${esc(p.label)}</b><small>${bn(p.members)} জন সদস্য, ${bn(p.accounts)} টি হিসাব · ${bn(p.mb)} MB · ${esc(p.file)}</small></span><a class="btn s" href="/pack/${encodeURIComponent(p.file)}" download>ডাউনলোড</a></div>`).join('');
+    const okk=r.packs.some(p=>p.file);msg(okk?'প্যাক তৈরি হয়েছে — "ডাউনলোড" চাপুন বা "ফোল্ডার খুলুন" দিয়ে output ফোল্ডার দেখুন':'কোনো প্যাক হয়নি',okk?'ok':'er');
+  }catch(e){msg(e.message,'er')}
+}
+async function openF(){try{await api('/api/open',{method:'POST'})}catch(e){msg(e.message,'er')}}
+load().catch(e=>msg('সার্ভারে যোগাযোগ হচ্ছে না: '+e.message,'er'));
+</script>
+</body>
+</html>
