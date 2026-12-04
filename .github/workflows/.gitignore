@@ -1,0 +1,13 @@
+excel/*.xlsx
+excel/*.xls
+excel/*.csv
+data/
+output/
+__pycache__/
+*.pyc
+*.zip
+node_modules/
+android/
+www/
+site/
+package-lock.json
